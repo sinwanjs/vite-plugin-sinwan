@@ -45,7 +45,7 @@ export interface SinwanOptions {
   derivedLocals?: boolean;
   /** Enable template hoisting (default: true) */
   hoist?: boolean;
-  /** Emit explicit compiler-driven binding descriptors (default: true). */
+  /** Emit explicit compiler-driven binding descriptors (default: false). */
   explicitBindings?: boolean;
   /** Path to the reactive-props metadata file produced by `sinwan analyze`. */
   analyze?: string;
@@ -65,14 +65,17 @@ export interface SinwanOptions {
    */
   fastRefresh?: boolean;
   /**
-   * Warn when template hoisting is skipped (spreads, enhancer tags, …).
+   * Development compile: runs every `SW1xx` lint rule (reported through
+   * `onDiagnostic`), including the hoisting-skipped warnings.
    * Default: Vite `config.mode !== "production"` after `configResolved`,
    * otherwise `process.env.NODE_ENV !== "production"` when `sinwan()` runs.
    */
   dev?: boolean;
   /**
-   * Library/publish builds: keep `sinwan` / `sinwan/*` as Rollup externals.
-   * Default false (apps): `resolve.dedupe` so linked packages share the app runtime.
+   * Library/publish builds: keep `sinwan` / `sinwan/*` as externals (added to
+   * your own `build.rollupOptions.external` / `rolldownOptions.external`, any
+   * form) and compile JSX against `sinwan`. Default false (apps):
+   * `resolve.dedupe` so linked packages share the app runtime.
    */
   peerExternal?: boolean;
   /**
@@ -80,7 +83,9 @@ export interface SinwanOptions {
    * `publicDir` (default: Vite's), `cacheDir` (default `.sinwan/images`),
    * sizes, quality, remote sources and `handlerPath` (default
    * `/_sinwan/image`) of the on-demand handler mounted in dev and preview.
-   * On Node, any `<Img>` fails with a `bunx --bun vite` hint.
+   * On Node, an `<Img>` with a build-time (static) source fails with a
+   * `bunx --bun vite` hint; runtime sources work, but the on-demand handler
+   * is not mounted (use a `loader`, or a server that runs on Bun).
    */
   images?: SinwanViteImageOptions;
   /**
@@ -89,6 +94,60 @@ export interface SinwanOptions {
    * Vite's `this.warn` with the file and location.
    */
   onDiagnostic?: DiagnosticHandler;
+}
+
+/** Rollup/Rolldown `external`: ids, patterns, or a predicate. */
+export type ExternalOption =
+  | string
+  | RegExp
+  | (string | RegExp)[]
+  | ((
+      source: string,
+      importer: string | undefined,
+      isResolved: boolean,
+    ) => boolean | null | undefined | void);
+
+/** The parts of Vite's user config the `config` hook reads and updates. */
+interface UserConfigPart {
+  build?: {
+    rollupOptions?: { external?: ExternalOption };
+    rolldownOptions?: { external?: ExternalOption };
+  };
+}
+
+/** The parts of Vite's resolved config the plugin reads. */
+interface ResolvedConfigPart {
+  command?: string;
+  root?: string;
+  base?: string;
+  publicDir?: string | false;
+  mode?: string;
+}
+
+/**
+ * `sinwan`/`sinwan/*` external, kept together with the user's own `external`
+ * whatever its form (Vite merges only arrays, so a returned RegExp would
+ * replace a user's function or RegExp).
+ */
+export function withSinwanExternal(external: ExternalOption | undefined): ExternalOption {
+  if (external === undefined) return SINWAN_PEER;
+  if (typeof external === "function") {
+    return (source, importer, isResolved) =>
+      SINWAN_PEER.test(source) || external(source, importer, isResolved);
+  }
+  return [SINWAN_PEER, ...(Array.isArray(external) ? external : [external])];
+}
+
+/** Adds the Sinwan external to every options object the user set (Vite 8 reads `rolldownOptions` first). */
+function addSinwanExternal(config: UserConfigPart | undefined): UserConfigPart {
+  const target: UserConfigPart = config ?? {};
+  const build = (target.build ??= {});
+  const objects = [build.rolldownOptions, build.rollupOptions].filter(
+    (options): options is { external?: ExternalOption } => options !== undefined,
+  );
+  if (objects.length === 0) objects.push((build.rollupOptions = {}));
+  for (const options of new Set(objects)) options.external = withSinwanExternal(options.external);
+  return target;
 }
 
 /** The part of Vite's transform context the plugin uses to report warnings. */
@@ -150,7 +209,6 @@ const JSX_IMPORT_SOURCE = "sinwan";
 const COMPILER_RUNTIME = "sinwan/renderer/web";
 
 /** `<Img>`: refused when Vite runs on Node. */
-const IMAGE_MODULE = "sinwan/image";
 
 const DEFAULT_SINWAN_OPTIONS: Required<
   Pick<
@@ -206,14 +264,14 @@ export function sinwan(options: SinwanOptions = {}) {
      * Apps also get the Sinwan JSX import source for Oxc and for the
      * dependency scan, which reads neither this plugin nor a `jsconfig.json`.
      */
-    config() {
+    config(config?: UserConfigPart) {
       if (opts.peerExternal) {
+        // Updated in place: Vite merges only arrays, and the user's
+        // `rolldownOptions` would hide a returned `rollupOptions`.
+        const updated = addSinwanExternal(config);
+        if (config === undefined) return { ...updated, oxc: { jsx: { importSource: JSX_IMPORT_SOURCE } } };
         return {
-          build: {
-            rollupOptions: {
-              external: SINWAN_PEER,
-            },
-          },
+          oxc: { jsx: { importSource: JSX_IMPORT_SOURCE } },
         };
       }
       return {
@@ -232,7 +290,7 @@ export function sinwan(options: SinwanOptions = {}) {
       };
     },
 
-    configResolved(config: any) {
+    configResolved(config: ResolvedConfigPart | undefined) {
       isServe = config?.command === "serve";
       projectRoot = config?.root;
       base = typeof config?.base === "string" ? config.base : "/";
@@ -273,11 +331,12 @@ export function sinwan(options: SinwanOptions = {}) {
     /**
      * `<Img>` images: on Bun, `?sinwan-img=` and `sinwan-img-file:` imports
      * become virtual modules. On Node there is no `Bun.Image` and no fallback,
-     * so importing `sinwan/image` or an `<Img>` asset fails here.
+     * so a build-time image asset fails here; `sinwan/image` itself (runtime
+     * sources, a CDN `loader`) works on any host.
      */
     resolveId(this: ImagePluginContext, id: string, importer?: string) {
       if (!imagesOnBun) {
-        if (id === IMAGE_MODULE || IMAGE_QUERY_PATTERN.test(id)) {
+        if (IMAGE_QUERY_PATTERN.test(id)) {
           throw new BunOnlyImageError(`Vite (running on Node) tried to resolve "${id}". Start Vite with \`bunx --bun vite\`.`);
         }
         return null;
@@ -299,7 +358,7 @@ export function sinwan(options: SinwanOptions = {}) {
     },
 
     transform(this: object | undefined, code: string, id: string) {
-      let result: { code: string; map?: any } | null = null;
+      let result: ReturnType<typeof transformJSX> | null = null;
       if (/\.[tj]sx$/.test(id)) {
         if (cache) {
           cache.update(id, code);

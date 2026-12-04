@@ -30,7 +30,7 @@ export default defineConfig({
 sinwan({
   // Enable template hoisting (default: true)
   hoist: true,
-  // Warn when hoisting is skipped (default: Vite mode !== "production")
+  // Development compile: SW1xx lint rules (default: Vite mode !== "production")
   dev: true,
   // Emit explicit binding descriptors (default: false)
   explicitBindings: false,
@@ -53,12 +53,12 @@ sinwan({
 | Option             | Type                            | Default                      | Description                                           |
 | ------------------ | ------------------------------- | ---------------------------- | ----------------------------------------------------- |
 | `hoist`            | `boolean`                       | `true`                       | Hoist static DOM to module-level templates            |
-| `dev`              | `boolean`                       | Vite `mode !== "production"` | Warn when template hoisting is skipped                |
+| `dev`              | `boolean`                       | Vite `mode !== "production"` | Development compile: `SW1xx` lint rules (as Vite warnings) |
 | `explicitBindings` | `boolean`                       | `false`                      | Emit compiler-driven binding descriptors              |
 | `analyze`          | `string`                        | `undefined`                  | Path to reactive-props metadata from `sinwan analyze` |
-| `cache`            | `boolean \| SinwanCacheOptions` | `false`                      | Enable incremental in-memory cross-file analysis      |
+| `cache`            | `boolean \| SinwanCacheOptions` | `true`                       | Incremental in-memory cross-file analysis (`false` to turn off) |
 | `fastRefresh`      | `boolean`                       | `true`                       | Inject per-component HMR boundaries (dev server only) |
-| `peerExternal`     | `boolean`                       | `false`                      | Library builds: leave `sinwan/*` as Rollup externals  |
+| `peerExternal`     | `boolean`                       | `false`                      | Library builds: `sinwan/*` external (added to your own `external`), JSX against `sinwan` |
 
 Enable `sinwan({ derivedLocals: true })` to promote eligible reactive `const` derivations inside component setup. This defaults to `false`; use compiler and runtime builds containing derived-local promotion and getter-attribute hydration support. `/* sinwan-snapshot */` preserves an intentional one-shot read. In development, the compiler diagnoses eligible JSX snapshots and setup `if` reads. Imported functions annotated with `/** @sinwan-pure */` JSDoc are also promoted; see the [`@sinwan-pure` JSDoc contract](../sinwan-compiler/docs/transform.md#sinwan-pure-jsdoc-contract) in the compiler docs.
 
@@ -99,7 +99,15 @@ sinwan({
 
 A static `vite build` output contains every build-time image. Runtime sources also need the handler in production, which a Bun server provides: `createImageHandler` from `sinwan-compiler/image` as a `Bun.serve` route.
 
-Plain `vite` on Node cannot run `Bun.Image`. Any `<Img>` then fails with `BunOnlyImageError`, which names the file and asks you to start Vite with `bunx --bun vite`.
+Plain `vite` on Node cannot run `Bun.Image`. An `<Img>` with a build-time (static) source then fails with `BunOnlyImageError`, which names the file and asks you to start Vite with `bunx --bun vite`; runtime sources and CDN `loader`s work.
+
+## Analyzer CLI
+
+```sh
+npx vite-plugin-sinwan analyze [root] [outFile]   # or bunx; same as sinwan-compiler analyze
+```
+
+The binary is named `vite-plugin-sinwan` and runs on Node or Bun; the `sinwan` command belongs to sinwan-compiler.
 
 ## How it works
 

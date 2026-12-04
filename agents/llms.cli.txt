@@ -1,0 +1,39 @@
+# vite-plugin-sinwan — cli
+
+> Source: src/cli.ts · Import: the `vite-plugin-sinwan` binary (`npx vite-plugin-sinwan analyze`) · Types: dist/cli.d.ts
+
+## Purpose
+
+The project-wide analyzer as a command: writes the reactive-props metadata (`.sinwan/reactive-props.json` by default) that the `analyze` option reads, for builds that run without the in-memory cache.
+
+## API
+
+`vite-plugin-sinwan analyze [root] [outFile]` — runs sinwan-compiler's `runAnalyzeCli` (the same command as `sinwan-compiler`'s `sinwan analyze`). Prints `[sinwan] analyzed <root> -> <outFile>`.
+
+## How it works
+
+The module calls `runAnalyzeCli()` when run; it is its own bundle entry (`dist/cli.js`, `#!/usr/bin/env node`: runs on Node or Bun). The binary is named after the package, so installing the plugin next to sinwan-compiler or bun-plugin-sinwan links no conflicting `sinwan` command.
+
+## Examples
+
+```ts
+// Node or Bun (spawned here with Node): run the binary on a folder
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const dir = mkdtempSync(join(tmpdir(), "analyze-"));
+writeFileSync(join(dir, "Badge.tsx"), `export function Badge(props: { label: string }) { return <b>{props.label}</b>; }`);
+const cli = Bun.resolveSync("vite-plugin-sinwan/package.json", import.meta.dir).replace("package.json", "dist/cli.js");
+const run = Bun.spawnSync(["node", cli, "analyze", dir, join(dir, "props.json")]);
+console.log(run.exitCode, Object.keys(JSON.parse(readFileSync(join(dir, "props.json"), "utf8"))).length > 0); // 0 true
+```
+
+## Pitfalls
+
+- Before 1.3.0 the binary was also called `sinwan`, like sinwan-compiler's and bun-plugin-sinwan's (package managers warned or kept one link), and needed Bun. Scripts that ran `sinwan analyze` with only this plugin installed: use `vite-plugin-sinwan analyze`.
+- The in-memory cache (default) makes this step unnecessary in `vite serve` and `vite build`.
+
+## Related
+
+- node_modules/sinwan-compiler/agents/llms.cli.txt — the command itself

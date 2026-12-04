@@ -329,14 +329,17 @@ describe("connect adapters", () => {
 describe("Vite on Node", () => {
   const IMG_SOURCE = `import { Img } from "sinwan/image";\nexport const A = () => <Img src="./a.jpg" alt="" />;`;
 
-  test("without Bun.Image, <Img> is refused with a bunx --bun vite hint and nothing is mounted", async () => {
+  test("without Bun.Image, a build-time <Img> is refused with a bunx --bun vite hint and nothing is mounted", async () => {
     const probe = spyOn(compilerImage, "hasBunImage").mockReturnValue(false);
     try {
       const plugin = sinwan({ cache: false });
       plugin.configResolved({ command: "build", mode: "production", root: app });
-      expect(() => plugin.transform(IMG_SOURCE, "/app/src/A.tsx")).toThrow("while compiling with Vite on Node. Start Vite on Bun: `bunx --bun vite`");
+      expect(() => plugin.transform(IMG_SOURCE, "/app/src/A.tsx")).toThrow("but this is Vite on Node. Start Vite on Bun: `bunx --bun vite`");
+      // A runtime source needs no build step: it compiles, and sinwan/image resolves normally.
+      const runtime = `import { Img } from "sinwan/image";\nexport const B = (p) => <Img src={p.url} alt="" width={10} />;`;
+      expect(() => plugin.transform(runtime, "/app/src/B.tsx")).not.toThrow();
       const ctx = { resolve: async () => null, addWatchFile() {}, emitFile: () => "" };
-      expect(() => plugin.resolveId.call(ctx, "sinwan/image")).toThrow("Start Vite with `bunx --bun vite`");
+      expect(plugin.resolveId.call(ctx, "sinwan/image")).toBeNull();
       expect(() => plugin.resolveId.call(ctx, "./a.jpg?sinwan-img=e30")).toThrow('tried to resolve "./a.jpg?sinwan-img=e30"');
       expect(plugin.resolveId.call(ctx, "sinwan/component")).toBeNull();
       expect(plugin.load.call(ctx, `${IMAGE_ID_PREFIX}/x.png?sinwan-img=e30`)).toBeNull();

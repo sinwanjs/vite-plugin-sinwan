@@ -62,6 +62,7 @@ describe("sinwan vite plugin", () => {
           external: /^sinwan(\/|$)/,
         },
       },
+      oxc: { jsx: { importSource: "sinwan" } },
     });
   });
 
@@ -85,8 +86,11 @@ describe("sinwan vite plugin", () => {
   });
 });
 
-const SPREAD_JSX =
-  "const Card = (props) => <div {...props}><p>Hello</p></div>;";
+// A development-only compiler warning (SW101: a zero-argument function on a
+// component prop). A spread no longer warns (sinwan-compiler 1.5.1 reports
+// SW112 only for unexpected hoist failures).
+const DEV_ONLY_JSX =
+  'import { Gate } from "./gate";\nconst Card = () => <Gate content={() => 1} />;';
 
 function collectWarns(run: () => void): string[] {
   const warns: string[] = [];
@@ -106,20 +110,20 @@ describe("compiler dev warnings", () => {
   it("does not warn about skipped hoists when dev is false", () => {
     const plugin = sinwan({ cache: false, dev: false });
     const warns = collectWarns(() => {
-      plugin.transform(SPREAD_JSX, "Card.tsx");
+      plugin.transform(DEV_ONLY_JSX, "Card.tsx");
     });
     expect(
-      warns.some((line) => line.includes("template hoisting skipped")),
+      warns.some((line) => line.includes("SW101")),
     ).toBe(false);
   });
 
   it("warns about skipped hoists when dev is true", () => {
     const plugin = sinwan({ cache: false, dev: true });
     const warns = collectWarns(() => {
-      plugin.transform(SPREAD_JSX, "Card.tsx");
+      plugin.transform(DEV_ONLY_JSX, "Card.tsx");
     });
     expect(
-      warns.some((line) => line.includes("template hoisting skipped")),
+      warns.some((line) => line.includes("SW101")),
     ).toBe(true);
   });
 
@@ -131,10 +135,10 @@ describe("compiler dev warnings", () => {
       root: "/app",
     });
     const warns = collectWarns(() => {
-      plugin.transform(SPREAD_JSX, "Card.tsx");
+      plugin.transform(DEV_ONLY_JSX, "Card.tsx");
     });
     expect(
-      warns.some((line) => line.includes("template hoisting skipped")),
+      warns.some((line) => line.includes("SW101")),
     ).toBe(false);
   });
 
@@ -146,10 +150,10 @@ describe("compiler dev warnings", () => {
       root: "/app",
     });
     const warns = collectWarns(() => {
-      plugin.transform(SPREAD_JSX, "Card.tsx");
+      plugin.transform(DEV_ONLY_JSX, "Card.tsx");
     });
     expect(
-      warns.some((line) => line.includes("template hoisting skipped")),
+      warns.some((line) => line.includes("SW101")),
     ).toBe(true);
   });
 
@@ -161,10 +165,10 @@ describe("compiler dev warnings", () => {
       root: "/app",
     });
     const warns = collectWarns(() => {
-      plugin.transform(SPREAD_JSX, "Card.tsx");
+      plugin.transform(DEV_ONLY_JSX, "Card.tsx");
     });
     expect(
-      warns.some((line) => line.includes("template hoisting skipped")),
+      warns.some((line) => line.includes("SW101")),
     ).toBe(true);
   });
 
@@ -174,10 +178,10 @@ describe("compiler dev warnings", () => {
     try {
       const plugin = sinwan({ cache: false });
       const warns = collectWarns(() => {
-        plugin.transform(SPREAD_JSX, "Card.tsx");
+        plugin.transform(DEV_ONLY_JSX, "Card.tsx");
       });
       expect(
-        warns.some((line) => line.includes("template hoisting skipped")),
+        warns.some((line) => line.includes("SW101")),
       ).toBe(false);
     } finally {
       if (previous === undefined) {
@@ -195,10 +199,10 @@ describe("compiler dev warnings", () => {
       const plugin = sinwan({ cache: false });
       plugin.configResolved({ command: "serve", root: "/app" });
       const warns = collectWarns(() => {
-        plugin.transform(SPREAD_JSX, "Card.tsx");
+        plugin.transform(DEV_ONLY_JSX, "Card.tsx");
       });
       expect(
-        warns.some((line) => line.includes("template hoisting skipped")),
+        warns.some((line) => line.includes("SW101")),
       ).toBe(false);
     } finally {
       if (previous === undefined) {
@@ -425,7 +429,7 @@ describe("vite transform, cache, and Fast Refresh", () => {
   });
 });
 
-const COMPILER_RANGE = ">=1.3.0 <2.0.0";
+const COMPILER_RANGE = ">=1.5.1 <2.0.0";
 
 describe("sinwan-compiler dependency range", () => {
   it("requires sinwan-compiler 1.x", () => {

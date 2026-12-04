@@ -1,0 +1,41 @@
+# vite-plugin-sinwan — compiler/hmr
+
+> Source: src/compiler/hmr.ts · Import: internal (used by the plugin) · Types: dist/compiler/hmr.d.ts
+
+## Purpose
+
+Plugin-free Fast Refresh in `vite serve`: each module that exports components becomes its own HMR boundary, so Vite reports the edited file (`hmr update /src/Foo.tsx`) and replaces its components in place, keeping state, without re-running importers.
+
+## API
+
+Internal. `injectComponentHmr(code, filename): string | null` — appends a footer importing `$$sinwanReplace`/`$$sinwanRefresh` from `sinwan/react` and calling `import.meta.hot.accept((m) => { replace each exported component; refresh })`; `null` when the module exports no components (sinwan-compiler's `collectExportedComponents`, shared with bun-plugin-sinwan) or already wires HMR itself.
+
+## How it works
+
+The plugin's `transform` appends the footer only in `serve`, for `.tsx`/`.jsx` files outside `node_modules` and not virtual (`\0`). The footer goes after the compiled code (imports are hoisted), so the compiler's source map stays valid.
+
+## Examples
+
+```ts
+// any environment: the plugin's transform in the dev server and in a build
+import { sinwan } from "vite-plugin-sinwan";
+
+const source = `export function Hello() { return <p>hi</p>; }`;
+const serve = sinwan({ cache: false });
+serve.configResolved({ command: "serve", root: "/app" });
+const build = sinwan({ cache: false });
+build.configResolved({ command: "build", root: "/app" });
+const dev = serve.transform.call(undefined, source, "/app/src/Hello.tsx");
+const prod = build.transform.call(undefined, source, "/app/src/Hello.tsx");
+console.log(dev?.code.includes("__$sinwanReplace(Hello, __m.Hello)"), prod?.code.includes("import.meta.hot")); // true false
+```
+
+## Pitfalls
+
+- Only **exported** uppercase components get boundaries; other exports of the module (helpers, constants) are not replaced in importers.
+- `fastRefresh: false` turns it off; edits then reload through the nearest boundary Vite finds.
+
+## Related
+
+- llms.index.txt — `fastRefresh`
+- node_modules/sinwan/agents/hmr/llms.hmr.txt — the runtime side

@@ -1,6 +1,9 @@
-#!/usr/bin/env bun
+#!/usr/bin/env node
 /**
- * SinwanJS CLI — project-wide reactive prop analyzer.
+ * The `vite-plugin-sinwan` binary — project-wide reactive prop analyzer (sinwan-compiler's
+ * `runAnalyzeCli`). Named after the package so it never clashes with
+ * sinwan-compiler's `sinwan` binary.
+ * Runs on Node or Bun.
  *
  * Usage:
  *   bunx vite-plugin-sinwan analyze [root] [outFile]

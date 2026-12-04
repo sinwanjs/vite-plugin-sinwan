@@ -1,0 +1,21 @@
+# vite-plugin-sinwan
+
+> The Vite plugin for Sinwan apps: compiles `.tsx`/`.jsx` with sinwan-compiler (reactive JSX, templates, auto-`cc`, `SW1xx` warnings), shares one Sinwan runtime across linked packages, adds Fast Refresh boundaries in `vite serve`, and optimizes `<Img>` assets when Vite runs on Bun. Read "Rules" before configuring a build.
+
+These files describe the `vite-plugin-sinwan` package for coding agents. Each file under `agents/` documents one source file (`agents/llms.<name>.txt` ↔ `src/<name>.ts`, `agents/compiler/llms.hmr.txt` ↔ `src/compiler/hmr.ts`), and every `dist/*.d.ts` names its doc in its first line. The compiler's rules are in `node_modules/sinwan-compiler/agents/llms.txt`, the runtime in `node_modules/sinwan/agents/llms.txt`.
+
+## Rules
+
+- **`plugins: [sinwan()]`** in `vite.config.ts`, and `"jsx": "react-jsx", "jsxImportSource": "sinwan"` in tsconfig (for the editor and type checks; the plugin sets Vite's JSX import source itself). [index](llms.index.txt)
+- **Apps vs libraries**: apps keep the defaults (one runtime via `resolve.dedupe`); libraries pass `peerExternal: true` (your own `external`, in any form, is kept). [index](llms.index.txt)
+- **Fast Refresh** works without other plugins in `vite serve`: export your components. [hmr](compiler/llms.hmr.txt)
+- **`<Img>` static sources need Vite on Bun** (`bunx --bun vite`). [images](llms.images.txt)
+- **Diagnostics** (`SW1xx`) arrive as Vite warnings with file and position; route them with `onDiagnostic`. [index](llms.index.txt)
+- **The analyzer binary** is `vite-plugin-sinwan` (`npx vite-plugin-sinwan analyze`, Node or Bun); `sinwan` belongs to sinwan-compiler. [cli](llms.cli.txt)
+
+## Docs
+
+- [index](llms.index.txt): `sinwan()`, `SinwanOptions`, what `config()` adds, `withSinwanExternal`
+- [images](llms.images.txt): `<Img>` on Bun, dev and preview routes
+- [compiler/hmr](compiler/llms.hmr.txt): the Fast Refresh footer (internal)
+- [cli](llms.cli.txt): `sinwan analyze`

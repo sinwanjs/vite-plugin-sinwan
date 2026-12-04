@@ -14,6 +14,11 @@ async function emitDeclarations() {
   await $`bunx tsc -p tsconfig.build.json`.cwd(ROOT);
 }
 
+async function writeAgentPointers() {
+  console.log("🔗  Writing agent doc pointers");
+  await $`bun run scripts/write-agent-pointers.ts`.cwd(ROOT);
+}
+
 async function buildBundle() {
   console.log("📦  Bundling with Bun.build");
   await Bun.build({
@@ -29,6 +34,7 @@ async function buildBundle() {
 async function main() {
   await cleanDist();
   await emitDeclarations();
+  await writeAgentPointers();
   await buildBundle();
   console.log("✅  Build complete → dist/");
 }

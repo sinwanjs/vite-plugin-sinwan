@@ -1,6 +1,6 @@
 {
   "name": "vite-plugin-sinwan",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Vite plugin for sinwan",
   "author": "Mohammed Ben Cheikh",
   "license": "MIT",
@@ -25,18 +25,25 @@
     "framework",
     "bun"
   ],
+  "files": [
+    "dist",
+    "agents"
+  ],
   "bin": {
-    "sinwan": "./dist/cli.js"
+    "vite-plugin-sinwan": "./dist/cli.js"
   },
   "scripts": {
     "build": "bun run build.ts",
-    "test": "bun test --coverage __tests__/plugin.test.ts __tests__/image.test.ts __tests__/diagnostics.test.ts"
+    "test": "bun test --coverage __tests__/plugin.test.ts __tests__/image.test.ts __tests__/diagnostics.test.ts __tests__/doc-findings.test.ts __tests__/agents-docs.test.ts",
+    "typecheck": "bunx tsc -p tsconfig.json --noEmit",
+    "check:agents": "bun run scripts/check-agents.ts",
+    "prepublishOnly": "bun run typecheck && bun run check:agents && bun run test && bun run build"
   },
   "devDependencies": {
     "@types/bun": "latest"
   },
   "dependencies": {
-    "sinwan-compiler": ">=1.4.0 <2.0.0"
+    "sinwan-compiler": ">=1.5.1 <2.0.0"
   },
   "peerDependencies": {
     "typescript": ">=5.0.0 <8.0.0",

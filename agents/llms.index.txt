@@ -1,0 +1,91 @@
+# vite-plugin-sinwan — index
+
+> Source: src/index.ts · Import: vite-plugin-sinwan · Types: dist/index.d.ts
+
+## Purpose
+
+The Vite plugin that compiles Sinwan apps: every `.tsx`/`.jsx` module goes through sinwan-compiler (reactive JSX, templates, auto-`cc`, `SW1xx` diagnostics as Vite warnings), linked packages share the app's `sinwan` (`resolve.dedupe`), the dev server gets per-component Fast Refresh boundaries, and `<Img>` assets are optimized when Vite runs on Bun. Built for Vite 8 (Oxc/Rolldown); peer range `vite >=5 <9`.
+
+## API
+
+### `sinwan(options?: SinwanOptions): Plugin` (`enforce: "pre"`)
+
+`SinwanOptions`:
+
+| Option | Default | Meaning |
+| --- | --- | --- |
+| `dev` | Vite `mode !== "production"` (after `configResolved`; before it `NODE_ENV !== "production"`) | Development compile: every `SW1xx` lint rule. |
+| `fastRefresh` | `true` | Fast Refresh footer on modules that export components — `vite serve` only, never in builds. |
+| `hoist` | `true` | Static markup as templates. |
+| `derivedLocals` | `false` | Reactive `const`s in component bodies become getters. |
+| `explicitBindings` | `false` | Compiler binding descriptors on native elements. |
+| `cache` | `true` | In-memory cross-file analysis (props that receive reactive values); `false`, or `{ root?, tsConfigPath?, cachePath?, bunfigPath?, workspaces? }` (`SinwanCacheOptions`; `root` defaults to Vite's `root`). |
+| `analyze` | — | Path to a `sinwan analyze` metadata file. |
+| `peerExternal` | `false` | Library builds: `sinwan`/`sinwan/*` are added to your `build.rollupOptions.external` / `rolldownOptions.external` (whatever its form), JSX compiles against `sinwan`; the other app settings below are not added. |
+| `images` | — | `<Img>` on Bun (llms.images.txt): `SinwanViteImageOptions` = `Partial<ImageConfig> & { handlerPath? }`. |
+| `onDiagnostic` | Vite's `this.warn` (file, line, column) | Receives `SW1xx` diagnostics of your files (`node_modules` skipped). |
+
+What `config()` adds for apps (`peerExternal: false`): `resolve.dedupe: ["sinwan"]`; Oxc `jsx.importSource: "sinwan"` (and the same for the dependency scan); `optimizeDeps.include: ["sinwan/renderer/web"]` (the helpers compiled templates import, pre-bundled so the first page load does not reload).
+
+What it does for libraries (`peerExternal: true`): Oxc `jsx.importSource: "sinwan"`, and `withSinwanExternal` applied in place to each of `build.rolldownOptions` / `build.rollupOptions` you set (`build.rollupOptions` when neither).
+
+`withSinwanExternal(external?: ExternalOption): ExternalOption` — your `external` plus `sinwan`/`sinwan/*`: none → the Sinwan RegExp; a string, RegExp or array → an array with the Sinwan RegExp first; a function → a function that returns `true` for Sinwan ids and otherwise asks yours. `ExternalOption` = `string | RegExp | (string | RegExp)[] | (source, importer, isResolved) => boolean | null | undefined | void`.
+
+Other exports: `transformJSX` (re-exported from sinwan-compiler), `IMAGE_ID_PREFIX`, `IMAGE_FILE_ID_PREFIX`, `DEV_IMAGE_SEGMENT`, types `SinwanCacheOptions`, `SinwanViteImageOptions`.
+
+## How it works
+
+`configResolved` records `serve`/`build`, the root, `base`, `publicDir`, the mode, and creates the analyzer cache. `transform` (for ids ending in `.tsx`/`.jsx`) updates the cache, runs `transformJSX`, and in `serve` appends the Fast Refresh footer (compiler/llms.hmr.txt), keeping the compiler's source map. Compile errors go to Vite's error overlay.
+
+## Examples
+
+```ts
+// any environment (Bun or Node): a library build with Vite (no tsconfig needed), keeping your own external
+import { build } from "vite";
+import { sinwan, withSinwanExternal } from "vite-plugin-sinwan";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const root = mkdtempSync(join(tmpdir(), "vite-lib-"));
+mkdirSync(join(root, "src"));
+writeFileSync(join(root, "src/Card.tsx"), `import pad from "left-pad";
+import { signal } from "sinwan/reactivity";
+function Badge(props: { label: string }) { return <b>{props.label}</b>; }
+export function Card() { const n = signal(0); return <section><Badge label={pad(String(n.value), 2)} /><button onclick={() => n.value++}>+</button></section>; }`);
+const out = await build({
+  root, configFile: false, logLevel: "silent",
+  plugins: [sinwan({ peerExternal: true })],
+  build: {
+    write: false,
+    lib: { entry: "src/Card.tsx", formats: ["es"], fileName: "card" },
+    rollupOptions: { external: (id) => id === "left-pad" }, // yours: kept, sinwan/* added
+  },
+});
+const chunk = (Array.isArray(out) ? out : "output" in out ? [out] : [])[0]!.output[0]; // write: false returns the output
+const imports = [...new Set([...chunk.code.matchAll(/from\s*"([^"]+)"/g)].map((m) => m[1]!))];
+console.log(imports.includes("left-pad"), imports.some((id) => /^sinwan\/jsx(-dev)?-runtime$/.test(id)), imports.some((id) => id.startsWith("react"))); // true true false
+console.log(withSinwanExternal(["left-pad"])); // [ /^sinwan(\/|$)/, "left-pad" ]
+```
+
+An app needs only the plugin and the tsconfig:
+
+```ts
+// vite.config.ts
+import { defineConfig } from "vite";
+import { sinwan } from "vite-plugin-sinwan";
+export default defineConfig({ plugins: [sinwan()] });
+```
+
+## Pitfalls
+
+- Only module ids ending in `.tsx`/`.jsx` are compiled; JSX in `.ts`/`.js` files is not.
+- On Vite 5–7 (esbuild), the Oxc and Rolldown settings are ignored: set `"jsxImportSource": "sinwan"` in tsconfig (or `esbuild.jsxImportSource`) yourself.
+- Before 1.3.0: library builds (`peerExternal`) without a tsconfig `jsxImportSource` imported `react/jsx-runtime` and failed; `peerExternal` replaced a function or RegExp `external` of yours (and was ignored when you set `rolldownOptions`); the type comments said `explicitBindings` defaults to `true` and `dev` only warns about skipped hoisting; the README listed `cache` as default `false`.
+
+## Related
+
+- llms.images.txt — `<Img>` on Bun
+- compiler/llms.hmr.txt — Fast Refresh
+- llms.cli.txt — `sinwan analyze`
+- node_modules/sinwan-compiler/agents/llms.txt — what the compiler does to your code

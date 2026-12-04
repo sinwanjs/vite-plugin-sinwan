@@ -45,6 +45,7 @@
     "__tests__/**/*",
     "examples/**/*",
     "build.ts",
+    "scripts/**/*",
     "__tests__"
   ],
   "exclude": ["dist", "node_modules"]

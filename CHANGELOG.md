@@ -2,6 +2,32 @@
 
 All notable changes to **vite-plugin-sinwan** are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com) and vite-plugin-sinwan adheres to [Semantic Versioning](https://semver.org).
 
+## [1.3.0] — Library builds; agent docs; the binary is named `vite-plugin-sinwan`
+
+### Added
+
+- **Agent docs** in `agents/` (shipped in the package; `files` now lists `dist` and `agents`): one `llms.<file>.txt` per source file plus a rules-first `agents/llms.txt`, every example run and type-checked. Each `dist/*.d.ts` names its doc in its first line. `bun run check:agents` (also in CI and `prepublishOnly`) fails when a source file has no doc or a doc misses an export.
+- `withSinwanExternal(external)` and the `ExternalOption` type: your `external` (any form) plus `sinwan`/`sinwan/*`.
+
+### Changed
+
+- **The binary is `vite-plugin-sinwan`, not `sinwan`, and runs on Node** (`#!/usr/bin/env node`; it needed Bun). sinwan-compiler, bun-plugin-sinwan and vite-plugin-sinwan all installed a `sinwan` binary, so installing two of them made the package manager warn or keep one link. Use `npx vite-plugin-sinwan analyze` (or `bunx`); `sinwan analyze` is sinwan-compiler's.
+
+### Fixed
+
+- **Library builds (`peerExternal: true`) without `"jsxImportSource": "sinwan"` in tsconfig imported `react/jsx-runtime`** and failed to resolve it: Oxc's JSX import source was set for apps only. It is now set for libraries too.
+- **`peerExternal` replaced your own `build.rollupOptions.external`** when it was a function or a RegExp (Vite merges only arrays), and was ignored when you set `build.rolldownOptions` (Vite 8 reads that first). The plugin now adds the Sinwan external in place to each options object you set, keeping yours in any form.
+- **Option docs**: the `explicitBindings` type comment said "default: true" (it is `false`); `dev` was described as "warn when template hoisting is skipped" (it runs every `SW1xx` rule); the README listed `cache` as default `false` (it is `true`) and said any `<Img>` fails on Node (only static sources do).
+- No `any` in the plugin source (`configResolved` and `transform` are typed).
+
+## [1.2.1] — Runtime `<Img>` on Vite on Node
+
+Needs sinwan-compiler 1.5.1 (the dependency range is now `>=1.5.1 <2.0.0`).
+
+### Fixed
+
+- **Any `<Img>` was refused when Vite ran on Node**, including runtime sources (`src={url}`) and CDN `loader`s, which need no build step and no `Bun.Image`: importing `sinwan/image` itself threw. Only build-time (static) sources are refused now, with the `bunx --bun vite` hint; `sinwan/image` resolves normally. The on-demand handler is still mounted only on Bun.
+
 ## [1.2.0] — Compiler diagnostics
 
 ### Added

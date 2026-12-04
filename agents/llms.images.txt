@@ -1,0 +1,52 @@
+# vite-plugin-sinwan — images
+
+> Source: src/images.ts · Import: internal (the plugin's image hooks; `IMAGE_ID_PREFIX`, `IMAGE_FILE_ID_PREFIX`, `DEV_IMAGE_SEGMENT`, `SinwanViteImageOptions` are public) · Types: dist/images.d.ts
+
+## Purpose
+
+`<Img>` (`sinwan/image`) for Vite when **Vite runs on Bun** (`bunx --bun vite`): static sources are optimized by sinwan-compiler's image pipeline with `Bun.Image` into hashed WebP/AVIF/JPEG/PNG files and a `srcset`; Vite resolves, emits and serves them. On Node there is no encoder: a static source fails with a `bunx --bun vite` hint; runtime sources (and a CDN `loader`) work anywhere.
+
+## API
+
+Public: `IMAGE_ID_PREFIX` (`"\0sinwan-img:"`, the virtual id of an image asset module), `IMAGE_FILE_ID_PREFIX` (`"\0sinwan-img-file:"`, one optimized file), `DEV_IMAGE_SEGMENT` (`"@sinwan-img/"`, the dev URL segment), `SinwanViteImageOptions` (`Partial<ImageConfig> & { handlerPath? = "/_sinwan/image" }`: `publicDir` (default Vite's), `cacheDir` (default `.sinwan/images`), sizes, quality, remote sources).
+
+Internal: `resolveImageId`/`resolveImageImport` (`/x.jpg` → public dir, `./x.jpg` → next to the importer, anything else through Vite's resolver), `loadImage` (the asset module, or one file: emitted with `this.emitFile` in builds so Vite hashes it and applies `base`/`assetsDir`; a `<base>@sinwan-img/<hash>.<ext>` URL in dev), `cacheFileMiddleware(cacheDir)` (serves only content-hash names, `immutable`), `handlerMiddleware`, `toFetchRequest`, `sendFetchResponse`, `mountDevImages` (cache files + the on-demand handler), `mountPreviewImages` (the handler), types `ImagePluginContext`, `NodeRequest`, `NodeResponse`, `NextFunction`, `Middleware`, `MiddlewareServer`.
+
+## How it works
+
+The plugin's `resolveId`/`load` call these on Bun only (`hasBunImage()`); `configureServer` and `configurePreviewServer` mount the middlewares. Dev files are served from the cache directory, not Vite's static server (which does not reliably serve the dot directory `.sinwan/`).
+
+## Examples
+
+```ts
+// Bun: the dev server's cache route, through the plugin's hooks
+import { sinwan } from "vite-plugin-sinwan";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+
+const root = mkdtempSync(join(tmpdir(), "vite-img-"));
+const name = "0123456789abcdef0123456789abcdef.webp";
+writeFileSync(join(root, name), new Uint8Array([82, 73, 70, 70]));
+const plugin = sinwan({ images: { cacheDir: root } });
+plugin.configResolved({ command: "serve", root, base: "/" });
+type Use = Parameters<typeof plugin.configureServer>[0]["middlewares"]["use"];
+const middlewares: Parameters<Use>[0][] = [];
+plugin.configureServer({ middlewares: { use: (m) => void middlewares.push(m) } });
+
+const headers: Record<string, string> = {};
+const response = { statusCode: 0, setHeader: (k: string, v: string) => void (headers[k] = v), end: (body?: Uint8Array) => console.log(response.statusCode, headers["Content-Type"], body?.length) };
+middlewares[0]!({ url: `/@sinwan-img/${name}`, headers: {} }, response, () => console.log("next")); // 200 image/webp 4
+await new Promise((resolve) => setTimeout(resolve, 20));
+middlewares[0]!({ url: "/@sinwan-img/../.env", headers: {} }, response, () => console.log("next")); // next
+```
+
+## Pitfalls
+
+- Run Vite on Bun (`bunx --bun vite`, `bunx --bun vite build`) for static `<Img>` sources; on Node they fail at resolve time, and the on-demand handler is not mounted.
+- The cache directory holds content-addressed files; deleting it only costs a re-encode.
+
+## Related
+
+- llms.index.txt — the `images` option
+- node_modules/sinwan/agents/image/llms.image.txt — `<Img>` itself
