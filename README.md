@@ -10,7 +10,7 @@ bun add -d vite-plugin-sinwan
 
 ## Compiler updates
 
-The plugin depends on `sinwan-compiler` `>=1.0.0 <2.0.0` and does not bundle it. A new 1.x compiler is picked up by `bun update sinwan-compiler`. Publish a new plugin when its own API changes, or when the compiler reaches 2.0.
+The plugin depends on `sinwan-compiler` `>=2.0.0 <3.0.0` and does not bundle it. A new 2.x compiler is picked up by `bun update sinwan-compiler`. Publish a new plugin when its own API changes, or when the compiler reaches 3.0. Plugin 1.x uses compiler 1.x.
 
 ## Usage
 
@@ -60,7 +60,7 @@ sinwan({
 | `fastRefresh`      | `boolean`                       | `true`                       | Inject per-component HMR boundaries (dev server only) |
 | `peerExternal`     | `boolean`                       | `false`                      | Library builds: `sinwan/*` external (added to your own `external`), JSX against `sinwan` |
 
-Enable `sinwan({ derivedLocals: true })` to promote eligible reactive `const` derivations inside component setup. This defaults to `false`; use compiler and runtime builds containing derived-local promotion and getter-attribute hydration support. `/* sinwan-snapshot */` preserves an intentional one-shot read. In development, the compiler diagnoses eligible JSX snapshots and setup `if` reads. Imported functions annotated with `/** @sinwan-pure */` JSDoc are also promoted; see the [`@sinwan-pure` JSDoc contract](../sinwan-compiler/docs/transform.md#sinwan-pure-jsdoc-contract) in the compiler docs.
+Derived locals are on by default: an eligible reactive `const` derivation inside component setup becomes a getter, so it stays live. Pass `sinwan({ derivedLocals: false })` for the plugin 1.x output, where it is read once at mount. Pair with sinwan 2.7.0 or later, where a computed created in a component is disposed with it. `/* sinwan-snapshot */` preserves an intentional one-shot read. In development, the compiler diagnoses eligible JSX snapshots and setup `if` reads. Imported functions annotated with `/** @sinwan-pure */` JSDoc are also promoted; see the [`@sinwan-pure` JSDoc contract](../sinwan-compiler/docs/transform.md#sinwan-pure-jsdoc-contract) in the compiler docs.
 
 ## Images (`<Img>`): run Vite on Bun
 

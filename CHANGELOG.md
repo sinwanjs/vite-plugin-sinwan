@@ -2,6 +2,15 @@
 
 All notable changes to **vite-plugin-sinwan** are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com) and vite-plugin-sinwan adheres to [Semantic Versioning](https://semver.org).
 
+## [2.0.0] — sinwan-compiler 2.0: derived locals by default
+
+vite-plugin-sinwan 2.0.0 needs **sinwan-compiler 2.x** (installed as its dependency) and is meant for **sinwan >= 2.7.0**.
+
+### Breaking
+
+- **`sinwan-compiler` range is `>=2.0.0 <3.0.0`** (was `>=1.5.1 <2.0.0`).
+- **`derivedLocals` defaults to `true`.** The plugin forwards the option as given, and compiler 2.0 treats a missing value as `true`: a component-body `const` that reads reactive state (`const open = state.value > 0`) becomes a getter and stays live instead of being read once at mount, in dev and in builds. Pass `sinwan({ derivedLocals: false })` for the 1.x output, or put `/* sinwan-snapshot */` before one declaration that must stay a one-time read. With `dev`, SW110 is reported only with `derivedLocals: false`; SW111 is reported by default.
+
 ## [1.3.0] — Library builds; agent docs; the binary is named `vite-plugin-sinwan`
 
 ### Added

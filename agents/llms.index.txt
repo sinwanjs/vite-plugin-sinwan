@@ -17,7 +17,7 @@ The Vite plugin that compiles Sinwan apps: every `.tsx`/`.jsx` module goes throu
 | `dev` | Vite `mode !== "production"` (after `configResolved`; before it `NODE_ENV !== "production"`) | Development compile: every `SW1xx` lint rule. |
 | `fastRefresh` | `true` | Fast Refresh footer on modules that export components — `vite serve` only, never in builds. |
 | `hoist` | `true` | Static markup as templates. |
-| `derivedLocals` | `false` | Reactive `const`s in component bodies become getters. |
+| `derivedLocals` | `true` | Reactive `const`s in component bodies become getters. `false` keeps the 1.x one-time read. |
 | `explicitBindings` | `false` | Compiler binding descriptors on native elements. |
 | `cache` | `true` | In-memory cross-file analysis (props that receive reactive values); `false`, or `{ root?, tsConfigPath?, cachePath?, bunfigPath?, workspaces? }` (`SinwanCacheOptions`; `root` defaults to Vite's `root`). |
 | `analyze` | — | Path to a `sinwan analyze` metadata file. |
@@ -81,6 +81,7 @@ export default defineConfig({ plugins: [sinwan()] });
 
 - Only module ids ending in `.tsx`/`.jsx` are compiled; JSX in `.ts`/`.js` files is not.
 - On Vite 5–7 (esbuild), the Oxc and Rolldown settings are ignored: set `"jsxImportSource": "sinwan"` in tsconfig (or `esbuild.jsxImportSource`) yourself.
+- **Before 2.0.0, `derivedLocals` defaulted to `false`** (compiler 1.x): a `const open = state.value > 0` in a component body was read once at mount. With 2.0.0 it is a getter and stays live. Code that relied on the one-time read: add `/* sinwan-snapshot */` before that declaration, or pass `derivedLocals: false`.
 - Before 1.3.0: library builds (`peerExternal`) without a tsconfig `jsxImportSource` imported `react/jsx-runtime` and failed; `peerExternal` replaced a function or RegExp `external` of yours (and was ignored when you set `rolldownOptions`); the type comments said `explicitBindings` defaults to `true` and `dev` only warns about skipped hoisting; the README listed `cache` as default `false`.
 
 ## Related

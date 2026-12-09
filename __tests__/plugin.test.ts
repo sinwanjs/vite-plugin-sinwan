@@ -4,12 +4,12 @@ import * as path from "path";
 import { sinwan } from "../src/index";
 
 describe("sinwan vite plugin", () => {
-  it("forwards opt-in derived locals to the linked compiler in dev and production", () => {
+  it("forwards derived locals to the linked compiler in dev and production, on unless set to false", () => {
     const input = `export function App() {
       const open = state.value > 0;
       return <div title={open}>{open}</div>;
     }`;
-    for (const derivedLocals of [false, true]) {
+    for (const derivedLocals of [false, true, undefined]) {
       for (const command of ["serve", "build"]) {
         const plugin = sinwan({
           cache: false,
@@ -22,11 +22,12 @@ describe("sinwan vite plugin", () => {
           mode: command === "build" ? "production" : "development",
         });
         const result = plugin.transform(input, "App.tsx");
+        const promoted = derivedLocals !== false;
         expect(
           result?.code.includes("const open = () => state.value > 0;"),
-        ).toBe(derivedLocals);
+        ).toBe(promoted);
         expect(result?.code.includes("title={() => open()}")).toBe(
-          derivedLocals,
+          promoted,
         );
         expect(result?.code.includes("import.meta.hot")).toBe(
           command === "serve",
@@ -429,10 +430,10 @@ describe("vite transform, cache, and Fast Refresh", () => {
   });
 });
 
-const COMPILER_RANGE = ">=1.5.1 <2.0.0";
+const COMPILER_RANGE = ">=2.0.0 <3.0.0";
 
 describe("sinwan-compiler dependency range", () => {
-  it("requires sinwan-compiler 1.x", () => {
+  it("requires sinwan-compiler 2.x", () => {
     const pkg = JSON.parse(
       fs.readFileSync(path.join(import.meta.dir, "..", "package.json"), "utf8"),
     ) as {
