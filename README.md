@@ -10,7 +10,7 @@ bun add -d vite-plugin-sinwan
 
 ## Compiler updates
 
-The plugin depends on `sinwan-compiler` `>=2.0.0 <3.0.0` and does not bundle it. A new 2.x compiler is picked up by `bun update sinwan-compiler`. Publish a new plugin when its own API changes, or when the compiler reaches 3.0. Plugin 1.x uses compiler 1.x.
+The plugin depends on `sinwan-compiler` `>=2.0.2 <3.0.0` and does not bundle it. A new 2.x compiler is picked up by `bun update sinwan-compiler`. Publish a new plugin when its own API changes, or when the compiler reaches 3.0. Plugin 1.x uses compiler 1.x.
 
 ## Usage
 
@@ -56,9 +56,11 @@ sinwan({
 | `dev`              | `boolean`                       | Vite `mode !== "production"` | Development compile: `SW1xx` lint rules (as Vite warnings) |
 | `explicitBindings` | `boolean`                       | `false`                      | Emit compiler-driven binding descriptors              |
 | `analyze`          | `string`                        | `undefined`                  | Path to reactive-props metadata from `sinwan analyze` |
-| `cache`            | `boolean \| SinwanCacheOptions` | `true`                       | Incremental in-memory cross-file analysis (`false` to turn off) |
+| `cache`            | `boolean \| SinwanCacheOptions` | `true`                       | Incremental in-memory cross-file analysis (`false` to turn off); `false` for libraries |
 | `fastRefresh`      | `boolean`                       | `true`                       | Inject per-component HMR boundaries (dev server only) |
 | `peerExternal`     | `boolean`                       | `false`                      | Library builds: `sinwan/*` external (added to your own `external`), JSX against `sinwan` |
+
+**Libraries: build with `cache: false`.** The cross-file analysis only sees the files it is given, not the apps that will render a library's exported components; narrowing those components from the library's own callers (or its tests) makes their props one-time reads in every app. With `cache: false` each file is compiled on its own and every prop of an exported component stays reactive. Apps keep the default `true`: since sinwan-compiler 2.0.2 the analysis scans the project before it narrows a prop.
 
 Derived locals are on by default: an eligible reactive `const` derivation inside component setup becomes a getter, so it stays live. Pass `sinwan({ derivedLocals: false })` for the plugin 1.x output, where it is read once at mount. Pair with sinwan 2.7.0 or later, where a computed created in a component is disposed with it. `/* sinwan-snapshot */` preserves an intentional one-shot read. In development, the compiler diagnoses eligible JSX snapshots and setup `if` reads. Imported functions annotated with `/** @sinwan-pure */` JSDoc are also promoted; see the [`@sinwan-pure` JSDoc contract](../sinwan-compiler/docs/transform.md#sinwan-pure-jsdoc-contract) in the compiler docs.
 

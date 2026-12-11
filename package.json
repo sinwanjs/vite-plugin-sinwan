@@ -1,6 +1,6 @@
 {
   "name": "vite-plugin-sinwan",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Vite plugin for sinwan",
   "author": "Mohammed Ben Cheikh",
   "license": "MIT",
@@ -43,7 +43,7 @@
     "@types/bun": "latest"
   },
   "dependencies": {
-    "sinwan-compiler": ">=2.0.0 <3.0.0"
+    "sinwan-compiler": ">=2.0.2 <3.0.0"
   },
   "peerDependencies": {
     "typescript": ">=5.0.0 <8.0.0",

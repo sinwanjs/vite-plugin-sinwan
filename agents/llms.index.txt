@@ -19,7 +19,7 @@ The Vite plugin that compiles Sinwan apps: every `.tsx`/`.jsx` module goes throu
 | `hoist` | `true` | Static markup as templates. |
 | `derivedLocals` | `true` | Reactive `const`s in component bodies become getters. `false` keeps the 1.x one-time read. |
 | `explicitBindings` | `false` | Compiler binding descriptors on native elements. |
-| `cache` | `true` | In-memory cross-file analysis (props that receive reactive values); `false`, or `{ root?, tsConfigPath?, cachePath?, bunfigPath?, workspaces? }` (`SinwanCacheOptions`; `root` defaults to Vite's `root`). |
+| `cache` | `true` | In-memory cross-file analysis (props that receive reactive values); `false`, or `{ root?, tsConfigPath?, cachePath?, bunfigPath?, workspaces? }` (`SinwanCacheOptions`; `root` defaults to Vite's `root`). Build a **library** with `cache: false`: the analysis cannot see the apps that render its exported components, and narrowing them from the library's own callers makes those props one-time reads for every app. |
 | `analyze` | — | Path to a `sinwan analyze` metadata file. |
 | `peerExternal` | `false` | Library builds: `sinwan`/`sinwan/*` are added to your `build.rollupOptions.external` / `rolldownOptions.external` (whatever its form), JSX compiles against `sinwan`; the other app settings below are not added. |
 | `images` | — | `<Img>` on Bun (llms.images.txt): `SinwanViteImageOptions` = `Partial<ImageConfig> & { handlerPath? }`. |

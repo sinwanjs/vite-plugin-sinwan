@@ -2,6 +2,16 @@
 
 All notable changes to **vite-plugin-sinwan** are documented in this file. The format follows [Keep a Changelog](https://keepachangelog.com) and vite-plugin-sinwan adheres to [Semantic Versioning](https://semver.org).
 
+## [2.0.1] — sinwan-compiler 2.0.2 or later
+
+### Fixed
+
+- **`sinwan-compiler` range is `>=2.0.2 <3.0.0`** (was `>=2.0.0 <3.0.0`). Compilers before 2.0.2 narrowed a component's props from the callers the cache had seen so far, so a caller loaded later that passed a reactive value was ignored and the prop was read once (in sinflow's playground every edge stayed where it was drawn while its nodes moved); a component rendered only through a map or `<Dynamic>` passed its props on to children as static; and SW110 missed destructured snapshots. 2.0.2 scans the project before narrowing.
+
+### Docs
+
+- **Libraries should build with `cache: false`**: the cross-file analysis only sees the library's own files, not the apps that render its exported components. README and `agents/llms.index.txt`.
+
 ## [2.0.0] — sinwan-compiler 2.0: derived locals by default
 
 vite-plugin-sinwan 2.0.0 needs **sinwan-compiler 2.x** (installed as its dependency) and is meant for **sinwan >= 2.7.0**.
